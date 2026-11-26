@@ -1,0 +1,180 @@
+clear; close all; clc;
+
+dataFolder = '/Users/zacharyalto/Downloads/HW6AEE360/LAB4Data_fix';
+figFolder  = '/Users/zacharyalto/Downloads/AEE HW/LAB 4/LAB4ALTO';
+if ~exist(figFolder, 'dir')
+    mkdir(figFolder);
+end
+c  = 0.1397;
+b  = 0.1524;
+S  = b*c;
+Re = [150e3 300e3];
+
+rho  = 1.225;
+drho = 0;
+T    = 30 + 273.15;
+
+u.F     = 0.05;
+u.alpha = 0.05;
+u.q     = 0.5;
+
+configs = {'NA', 'Front', 'Mid', 'Back', 'Small', 'Med', 'Large', '20', '40', '60'};
+labels  = {'No winglet', 'Front', 'Mid', 'Back', 'Small', 'Medium', 'Large', ...
+           '20^\circ', '40^\circ', '60^\circ'};
+families = {'location', [1 2 3 4];
+            'size',     [1 5 6 7];
+            'angle',    [1 8 9 10]};
+
+runs = {
+'NA',    'Thu_A_0900_NoWL_150',           'Thu_A_0900_NoWL_300',   'Thu_A_0900_NoWL_GRV'
+'Front', 'Tue_A_0900_Fr_150',             'Tue_A_0900_Fr_300',     'Tue_A_0900_Fr_GRV'
+'Front', 'Wed_A_1150_Fro_150',            'Wed_A_1150_Fro_300',    'Wed_A_1150_Fro_GRV'
+'Front', 'Fri_1150_A_front_150K',         'Fri_1150_A_front_300K', 'Fri_1150_A_front_gravity'
+'Front', 'Sat_1150_A_front_150k',         'Sat_1150_A_front_300k', 'Sat_1150_A_front_gravity'
+'Mid',   'Tue_A_0900_Mid_150',            'Tue_A_0900_Mid_300',    'Tue_A_0900_Mid_GRV'
+'Mid',   'Wed_A_600_Mid_150k',            'Wed_A_600_Mid_300k',    'Wed_A_600_Mid_grav'
+'Mid',   {'Fri_1150_A_mid_150k_part1', 'Fri_1150_A_mid_150k_part2'}, 'Fri_1150_A_mid_300K', 'Fri_1150_A_mid_gravity'
+'Back',  'Tus_A_1110_back_150K',          'Tue_A_1110_back_300k',  'Tus_A_1110_back_gravity'
+'Back',  'Wed_A_600_Back_150',            'Wed_A_600_Back_300',    'Wed_A_600_Back_Grav'
+'Back',  'Fri_200_A_back_150k',           'Fri_200_A_back_300k',   'Fri_200_A_back_gravity'
+'Small', 'Mon_A_1150_Sm_150',             'Mon_A_1150_Sm_300',     'Mon_A_1150_Sm_GRV'
+'Small', 'Wed_A_835_small_150',           'Wed_A_835_small_300',   'Wed_A_835_small_gravity'
+'Small', 'Thu_A_1110_small_150_missing9', 'Thu_A_1110_small_300',  'Thu_A_1110_small_grav'
+'Small', 'Fri_730_A_small_150k',          'Fri_730_A_small_300k',  'Fri_730_A_small_gravity'
+'Med',   'Mon_Med_A_150',                 'Mon_Med_A_300',         'Mon_Med_A_Grav'
+'Med',   'Wed_A_835_med_150',             'Wed_A_835_med_300',     'Wed_A_835_med_grav'
+'Med',   'Fri_730_A_Med_150K',            'Fri_730_A_Med_300k',    'Fri_730_A_Med_gravity'
+'Med',   'Fri_A_0940_Med_150',            'Fri_A_0940_Med_300',    'Fri_A_0940_Med_GRV'
+'Large', 'Wed_A_1150_Lrg_150',            'Wed_A_1150_Lrg_300',    'Wed_A_1150_Lrg_GRV'
+'Large', 'Fri_A_0940_Lrg_150',            'Fri_A_0940_Lrg_300',    'Fri_A_0940_Lrg_GRV'
+'Large', 'Sat_1150_A_large_150k',         'Sat_1150_A_large_300k', 'Sat_1150_A_large_gravity'
+'20',    'Tus_A_1110_20_150K',            'Tus_A_1110_20_300K',    'Tus_A_1110_20_gravity'
+'20',    'Thu_A_0900_20deg_150',          'Thu_A_0900_20deg_300',  'Thu_A_0900_20deg_GRV'
+'20',    'Fri_200_A_20_150k',             'Fri_200_A_20_300k',     'Fri_200_A_20_Gravity'
+'40',    'Tue_A_600_40_150',              'Tue_A_600_40_300',      'Tue_A_600_Grav'
+'40',    'Thu_A_0900_40deg_150',          'Thu_A_0900_40deg_300',  'Thu_A_0900_40deg_GRV'
+'40',    'Fri_A_0400_40deg_150',          'Fri_A_0400_40deg_300',  'Fri_A_0400_40deg_GRV'
+'60',    'Mon_A_1150_60_150',             'Mon_A_1150_60_300',     'Mon_A_1150_60_GRV'
+'60',    'Tue_A_600_60_150',              'Tue_A_600_60_300',      'Tue_A_600_Grav'
+'60',    'Thu_A_1110_150',                'Thu_A_1110_300',        'Thu_A_1110_grav'
+'60',    'Fri_A_0400_60deg_150',          'Fri_A_0400_60deg_300',  'Fri_A_0400_60deg_GRV'
+};
+
+aGrid = (-15:1:18)';
+for k = 1:numel(configs)
+    rows = find(strcmp(runs(:,1), configs{k}));
+    n = numel(rows);
+    for j = 1:numel(Re)
+        CL = zeros(numel(aGrid), n);  CD = CL;  dCL = CL;  dCD = CL;
+        for m = 1:n
+            grav = readRun(dataFolder, runs{rows(m), 4});
+            test = readRun(dataFolder, runs{rows(m), 1+j});
+            r = getCoeffs(grav, test, rho, T, Re(j), c, S, u);
+            CL(:,m)  = interp1(r.alpha, r.CL,  aGrid);
+            CD(:,m)  = interp1(r.alpha, r.CD,  aGrid);
+            dCL(:,m) = interp1(r.alpha, r.dCL, aGrid);
+            dCD(:,m) = interp1(r.alpha, r.dCD, aGrid);
+        end
+        res(k,j).alpha = aGrid;
+        res(k,j).CL  = mean(CL, 2);
+        res(k,j).CD  = mean(CD, 2);
+        res(k,j).dCL = sqrt(mean(dCL, 2).^2 + (std(CL, 0, 2)/sqrt(n)).^2);
+        res(k,j).dCD = sqrt(mean(dCD, 2).^2 + (std(CD, 0, 2)/sqrt(n)).^2);
+        res(k,j).n   = n;
+        res(k,j).mu  = r.mu;
+        res(k,j).V   = r.V;
+        res(k,j).q   = r.q;
+    end
+end
+
+mu = res(1,1).mu;
+V  = [res(1,:).V]';
+q  = [res(1,:).q]';
+one = ones(size(V));
+tableA1 = table(Re', rho*one, drho*one, T*one, mu*one, V, q, ...
+    'VariableNames', {'Re', 'rho', 'drho', 'T_K', 'mu', 'V', 'q'});
+disp(tableA1)
+writetable(tableA1, fullfile(dataFolder, 'Lab4_tableA1.csv'));
+
+slopes   = table();
+plotData = table();
+for k = 1:numel(configs)
+    for j = 1:numel(Re)
+        r = res(k,j);
+        p = polyfit(r.alpha*pi/180, r.CL, 1);
+        slopes = [slopes; table(configs(k), Re(j), p(1), 100*p(1)/(2*pi), r.n, ...
+            'VariableNames', {'Config', 'Re', 'dCLda_perRad', 'PctOf2pi', 'Sessions'})];
+        n = numel(r.alpha);
+        plotData = [plotData; table(repmat(configs(k), n, 1), repmat(Re(j), n, 1), ...
+            r.alpha, r.CL, r.dCL, r.CD, r.dCD, 'VariableNames', ...
+            {'Config', 'Re', 'alpha_deg', 'CL', 'dCL', 'CD', 'dCD'})];
+    end
+end
+disp(slopes)
+writetable(slopes,   fullfile(dataFolder, 'Lab4_slopes.csv'));
+writetable(plotData, fullfile(dataFolder, 'Lab4_plot_data.csv'));
+
+for f = 1:size(families, 1)
+    idx = families{f,2};
+    for j = 1:numel(Re)
+        reText = sprintf('Re = %d,000', Re(j)/1000);
+
+        fig = figure; hold on; grid on; box on;
+        for k = idx
+            errorbar(res(k,j).alpha, res(k,j).CL, res(k,j).dCL, 'o-', 'MarkerSize', 4);
+        end
+        aLine = [-16 20];
+        plot(aLine, 2*pi*aLine*pi/180, 'k--');
+        xlabel('\alpha [deg]');  ylabel('C_L');
+        title(['C_L vs \alpha: no winglet vs winglet ' families{f,1} ', ' reText]);
+        legend([labels(idx), {'Thin airfoil (2\pi/rad)'}], 'Location', 'northwest');
+        exportgraphics(fig, fullfile(figFolder, sprintf('CLalpha_%s_%d.png', families{f,1}, Re(j)/1000)), 'Resolution', 300);
+
+        fig = figure; hold on; grid on; box on;
+        for k = idx
+            r = res(k,j);
+            errorbar(r.CD, r.CL, r.dCL, r.dCL, r.dCD, r.dCD, 'o-', 'MarkerSize', 4);
+        end
+        xlabel('C_D');  ylabel('C_L');
+        title(['C_L vs C_D: no winglet vs winglet ' families{f,1} ', ' reText]);
+        legend(labels(idx), 'Location', 'southeast');
+        exportgraphics(fig, fullfile(figFolder, sprintf('CLCD_%s_%d.png', families{f,1}, Re(j)/1000)), 'Resolution', 300);
+    end
+end
+
+function run = readRun(folder, names)
+names = cellstr(names);
+M = [];
+for i = 1:numel(names)
+    rowText = splitlines(strtrim(fileread(fullfile(folder, [names{i} '.csv']))));
+    rowText = rowText(3:end);
+    rowText = rowText(~contains(rowText, ',US,'));
+    parts = regexp(rowText, ',', 'split');
+    M = [M; str2double(vertcat(parts{:}))];
+end
+M = M(abs(M(:,7)) < 500 & abs(M(:,8)) < 500, :);
+[a, ~, g] = unique(M(:,10));
+run.alpha = a;
+run.FA    = accumarray(g, M(:,7), [], @mean);
+run.FN    = accumarray(g, M(:,8), [], @mean);
+end
+
+function r = getCoeffs(grav, test, rho, T, Re, c, S, u)
+muRef = 1.716e-5;  Tref = 273.15;  Smu = 110.4;
+r.mu = muRef*(T/Tref)^1.5*(Tref + Smu)/(T + Smu);
+r.V  = Re*r.mu/(rho*c);
+r.q  = 0.5*rho*r.V^2;
+
+FN = test.FN - interp1(grav.alpha, grav.FN, test.alpha, 'linear', 'extrap');
+FA = test.FA - interp1(grav.alpha, grav.FA, test.alpha, 'linear', 'extrap');
+
+a  = test.alpha*pi/180;
+qS = r.q*S;
+r.alpha = test.alpha;
+r.CL = (FN.*cos(a) - FA.*sin(a))/qS;
+r.CD = (FN.*sin(a) + FA.*cos(a))/qS;
+
+da = u.alpha*pi/180;
+r.dCL = sqrt((cos(a)/qS*u.F).^2 + (sin(a)/qS*u.F).^2 + (r.CD*da).^2 + (r.CL/r.q*u.q).^2);
+r.dCD = sqrt((sin(a)/qS*u.F).^2 + (cos(a)/qS*u.F).^2 + (r.CL*da).^2 + (r.CD/r.q*u.q).^2);
+end
